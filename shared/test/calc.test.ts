@@ -334,3 +334,28 @@ describe('placas de acartonado (1,80 x 1,20)', () => {
     expect(isDrywallEnvironment({ serviceName: 'Forro acartonado', plates: 5, drywall: false })).toBe(false);
   });
 });
+
+describe('valor final manual (totalOverride)', () => {
+  const envs = [env({ id: 'e-sala0001', name: 'Sala' }), env({ id: 'e-quarto01', name: 'Quarto', width: 3, length: 3 })];
+  const base = calculateQuote(quote({ environments: envs, discountType: 'pct', discountValue: 10 }), services, products);
+  const r = calculateQuote(quote({ environments: envs, discountType: 'pct', discountValue: 10, totalOverride: 1_234_567 }), services, products);
+  it('o total passa a ser exatamente o valor informado, sem desconto', () => {
+    expect(r.total).toBe(1_234_567);
+    expect(r.subtotal).toBe(1_234_567);
+    expect(r.discount).toBe(0);
+    expect(r.errors).toEqual([]);
+  });
+  it('os ambientes somam o valor final, proporcionalmente ao calculado', () => {
+    expect(r.environments.reduce((s, e) => s + e.price, 0)).toBe(1_234_567);
+    const ratio = base.environments[0].price / base.subtotal;
+    expect(Math.abs(r.environments[0].price / r.total - ratio)).toBeLessThan(0.001);
+  });
+  it('parcelas e lucro acompanham o valor final', () => {
+    expect(r.installments.reduce((s, i) => s + i.amount, 0)).toBe(1_234_567);
+    expect(r.estimatedProfit).toBe(1_234_567 - r.totalCost);
+  });
+  it('null mantém o cálculo normal', () => {
+    const n = calculateQuote(quote({ environments: envs, totalOverride: null }), services, products);
+    expect(n.total).toBe(calculateQuote(quote({ environments: envs }), services, products).total);
+  });
+});

@@ -167,6 +167,7 @@ export const quoteSchema = z.object({
   marginOnLabor: z.boolean().default(true),
   discountType: z.enum(['none', 'pct', 'value']).default('none'),
   discountValue: z.number().min(0).max(100_000_000_00).default(0),
+  totalOverride: z.number().min(0).max(100_000_000_00).nullable().default(null),
   installments: z.array(installmentSchema).min(1).max(24),
   paymentTerms: optStr(2000),
   notes: optStr(5000),

@@ -163,6 +163,8 @@ export interface Quote extends BaseRecord {
   marginOnLabor: boolean;
   discountType: DiscountType;
   discountValue: number;
+  /** Valor final manual (centavos); substitui o total calculado e o desconto. */
+  totalOverride: number | null;
   installments: Installment[];
   paymentTerms: string;
   notes: string;

@@ -431,7 +431,7 @@ export default function QuoteView() {
           )}
           {tab === 'history' && (
             <Card className="p-5">
-              <ChangeHistory entity="quotes" id={quote.id} labels={{ status: 'Situação', total: 'Total', validUntil: 'Validade', marginPct: 'Margem', discountValue: 'Desconto', environments: 'Ambientes', notes: 'Observações', clientId: 'Cliente' }} />
+              <ChangeHistory entity="quotes" id={quote.id} labels={{ status: 'Situação', total: 'Total', validUntil: 'Validade', marginPct: 'Margem', discountValue: 'Desconto', totalOverride: 'Valor final', environments: 'Ambientes', notes: 'Observações', clientId: 'Cliente' }} />
             </Card>
           )}
         </div>

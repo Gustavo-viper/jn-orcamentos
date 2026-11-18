@@ -154,6 +154,8 @@ export interface QuoteCalcInput {
   /** percentual (0–100) quando discountType = 'pct'; centavos quando 'value' */
   discountValue: number;
   installments: Installment[];
+  /** valor final definido manualmente (centavos); quando informado substitui o total calculado e o desconto */
+  totalOverride?: number | null;
 }
 
 export interface MaterialLine {
@@ -477,6 +479,39 @@ export function splitInstallments(total: number, installments: Installment[]): (
   });
 }
 
+/**
+ * Redistribui um valor final definido manualmente entre os ambientes, proporcionalmente
+ * ao valor calculado de cada um, para que a soma dos ambientes feche exatamente no valor final.
+ */
+function scaleEnvironments(envs: EnvironmentResult[], target: number): EnvironmentResult[] {
+  const base = envs.reduce((s, e) => s + e.price, 0);
+  if (!envs.length) return envs;
+  // sem valor calculado: divide igualmente
+  const weights = base > 0 ? envs.map((e) => e.price / base) : envs.map(() => 1 / envs.length);
+  const prices = weights.map((w) => cents(target * w));
+  const diff = target - prices.reduce((s, p) => s + p, 0);
+  if (diff !== 0) {
+    let idx = 0;
+    prices.forEach((p, i) => { if (p > prices[idx]) idx = i; });
+    prices[idx] += diff;
+  }
+  return envs.map((e, i) => {
+    const price = prices[i];
+    const old = e.price;
+    const addons = (e.addons ?? []).map((a) => ({ ...a }));
+    let basePrice = price;
+    if (addons.length) {
+      const f = old > 0 ? price / old : 0;
+      addons.forEach((a) => {
+        a.price = old > 0 ? cents(a.price * f) : 0;
+        a.margin = a.price - a.laborCost;
+      });
+      basePrice = price - addons.reduce((s, a) => s + a.price, 0);
+    }
+    return { ...e, price, basePrice, addons, margin: price - e.cost };
+  });
+}
+
 export function calculateQuote(
   input: QuoteCalcInput,
   servicesList: CalcService[],
@@ -488,7 +523,10 @@ export function calculateQuote(
   const marginPct = nonNeg(input.marginPct);
   if (num(input.marginPct) < 0) errors.push('Margem de lucro não pode ser negativa.');
 
-  const envs = input.environments.map((e) => calculateEnvironment(e, services, products, marginPct, input.marginOnLabor));
+  const calculated = input.environments.map((e) => calculateEnvironment(e, services, products, marginPct, input.marginOnLabor));
+  const override = input.totalOverride == null ? null : cents(num(input.totalOverride));
+  if (override != null && override < 0) errors.push('O valor final não pode ser negativo.');
+  const envs = override != null && override >= 0 ? scaleEnvironments(calculated, override) : calculated;
   envs.forEach((e) => e.errors.forEach((er) => errors.push(`${e.name || 'Ambiente'}: ${er}`)));
 
   const sum = (f: (e: EnvironmentResult) => number) => envs.reduce((s, e) => s + f(e), 0);
@@ -501,7 +539,9 @@ export function calculateQuote(
 
   let discount = 0;
   const dv = num(input.discountValue);
-  if (input.discountType === 'pct') {
+  if (override != null && override >= 0) {
+    // valor final manual: já embutido nos valores dos ambientes, sem desconto separado
+  } else if (input.discountType === 'pct') {
     if (dv < 0 || dv > 100) errors.push('O desconto percentual deve estar entre 0% e 100%.');
     discount = cents((subtotal * Math.min(100, Math.max(0, dv))) / 100);
   } else if (input.discountType === 'value') {

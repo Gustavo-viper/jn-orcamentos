@@ -37,14 +37,15 @@ export interface QuoteDoc {
   marginOnLabor: boolean;
   discountType: DiscountType;
   discountValue: number;
+  totalOverride: number | null;
   installments: Installment[];
   paymentTerms: string;
   notes: string;
   environments: EnvironmentInput[];
 }
 
-const DOC_KEYS: (keyof QuoteDoc)[] = ['clientId', 'title', 'issueDate', 'validUntil', 'marginPct', 'marginOnLabor', 'discountType', 'discountValue', 'installments', 'paymentTerms', 'notes', 'environments'];
-const pickDoc = (q: Quote): QuoteDoc => Object.fromEntries(DOC_KEYS.map((k) => [k, structuredClone(q[k])])) as unknown as QuoteDoc;
+const DOC_KEYS: (keyof QuoteDoc)[] = ['clientId', 'title', 'issueDate', 'validUntil', 'marginPct', 'marginOnLabor', 'discountType', 'discountValue', 'totalOverride', 'installments', 'paymentTerms', 'notes', 'environments'];
+const pickDoc = (q: Quote): QuoteDoc => Object.fromEntries(DOC_KEYS.map((k) => [k, structuredClone(q[k] ?? (k === 'totalOverride' ? null : q[k]))])) as unknown as QuoteDoc;
 
 export default function QuoteEditor() {
   const { id: routeId } = useParams();
@@ -99,6 +100,7 @@ export default function QuoteEditor() {
               marginOnLabor: settings.marginOnLabor,
               discountType: 'none',
               discountValue: 0,
+              totalOverride: null,
               installments: structuredClone(settings.installments),
               paymentTerms: settings.paymentTerms,
               notes: settings.defaultNotes,
@@ -123,6 +125,10 @@ export default function QuoteEditor() {
   }, [doc, draftKey, recoverable]);
 
   const calc = useMemo(() => (doc ? calculateQuote(doc, catalog.calcServices, catalog.calcProducts) : null), [doc, catalog.calcServices, catalog.calcProducts]);
+  const calcBase = useMemo(
+    () => (doc && doc.totalOverride != null ? calculateQuote({ ...doc, totalOverride: null }, catalog.calcServices, catalog.calcProducts) : calc),
+    [doc, calc, catalog.calcServices, catalog.calcProducts],
+  );
   const activeServices = useMemo(() => catalog.services.filter((s) => s.active).sort((a, b) => a.name.localeCompare(b.name)), [catalog.services]);
 
   if (!catalog.ready || (isEdit && existing === undefined) || (doc === null && !initialized.current)) return <LoadingBlock label="Carregando calculadora..." />;
@@ -314,8 +320,26 @@ export default function QuoteEditor() {
 
           {/* Desconto e pagamento */}
           <Card>
-            <CardHeader title="Desconto comercial e condições de pagamento" />
+            <CardHeader title="Valor final, desconto e condições de pagamento" />
             <div className="grid gap-4 p-5 sm:grid-cols-6">
+              <Field
+                className="sm:col-span-2"
+                label="Valor final do orçamento (R$)"
+                hint={doc.totalOverride != null ? `Calculado: ${formatBRL(calcBase?.total ?? 0)}` : 'Deixe vazio para usar o valor calculado'}
+              >
+                <MoneyInput value={doc.totalOverride} placeholder={formatNumber((calcBase?.total ?? 0) / 100, 2)} onChange={(v) => set('totalOverride', v)} />
+              </Field>
+              {doc.totalOverride != null && (
+                <div className="flex flex-col justify-end gap-1 text-sm sm:col-span-4">
+                  <span className="text-graphite-500">O valor de cada ambiente é ajustado proporcionalmente para fechar no valor final. O desconto fica desativado.</span>
+                  <div>
+                    <Button size="sm" variant="ghost" icon={<RotateCcw className="h-4 w-4" />} onClick={() => set('totalOverride', null)}>
+                      Voltar ao valor calculado
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {doc.totalOverride == null && (<>
               <Field className="sm:col-span-2" label="Tipo de desconto">
                 <Select value={doc.discountType} onChange={(e) => setDoc({ ...doc, discountType: e.target.value as DiscountType, discountValue: 0 })}>
                   <option value="none">Sem desconto</option>
@@ -339,6 +363,7 @@ export default function QuoteEditor() {
                   <span className="font-semibold">Final: {formatBRL(calc.total)}</span>
                 </div>
               )}
+              </>)}
               <div className="sm:col-span-6">
                 <div className="mb-2 flex items-center justify-between">
                   <span className="label mb-0">Parcelas</span>

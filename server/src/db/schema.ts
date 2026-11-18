@@ -219,6 +219,7 @@ export const quotes = pgTable(
     marginOnLabor: boolean().notNull().default(true),
     discountType: text({ enum: ['none', 'pct', 'value'] }).notNull().default('none'),
     discountValue: doublePrecision().notNull().default(0),
+    totalOverride: money(),
     installments: jsonb().notNull().default([]),
     paymentTerms: text().notNull().default(''),
     notes: text().notNull().default(''),

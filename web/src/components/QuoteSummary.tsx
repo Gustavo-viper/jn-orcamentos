@@ -36,7 +36,6 @@ export function QuoteSummary({ calc, internal = true }: { calc: QuoteTotals; int
             <Row label="Total do serviço" value={formatBRL(calc.laborCost)} />
             {calc.fixedPriceTotal > 0 && <Row label="Serviços de preço fixo" value={formatBRL(calc.fixedPriceTotal)} />}
             <Row label="Custo total" value={formatBRL(calc.totalCost)} strong />
-            <Row label={`Margem de lucro (${formatNumber(calc.marginPct, 2)}%)`} value={formatBRL(calc.marginAmount)} />
           </>
         )}
         <Row label="Valor antes do desconto" value={formatBRL(calc.subtotal)} />
@@ -45,7 +44,6 @@ export function QuoteSummary({ calc, internal = true }: { calc: QuoteTotals; int
           <span className="text-sm text-navy-100/80 dark:text-gold-200/80">Preço final</span>
           <span className="tabular text-2xl font-semibold text-gold-200 dark:text-gold-200">{formatBRL(calc.total)}</span>
         </div>
-        {internal && <Row className="mt-2" label="Lucro estimado" value={formatBRL(calc.estimatedProfit)} strong />}
       </div>
 
       {calc.installments.length > 0 && (
